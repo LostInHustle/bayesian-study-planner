@@ -41,6 +41,10 @@ This reads the primary calendar and prints when the sessions would be. For examp
 
 Use `--calendar-id ID` if you want to use another calendar you can edit. If the exam is on that calendar, you can give `--exam-event EVENT_ID` in place of `--exam-date`. Use the event's `id` from the [Calendar Events List API](https://developers.google.com/workspace/calendar/api/v3/reference/events/list). The program uses the name from the event unless you give it one using `--exam-name`.
 
+### Live verification checkpoint
+
+On December 1, 2026, I verified OAuth sign-in and ran the planner against a dedicated Google Calendar with a sample exam on December 9. The preview read the calendar and printed the plan. Applying it created one session per day from December 1–8. Starting the study window an hour later moved all seven future sessions and kept the same eight event IDs. Changing to high mastery and three easy concepts made rest win and removed the seven future sessions. The December 1 session had already started, so the planner skipped it.
+
 ## Code organisation
 
 The files in `study_planner` follow the order of the program. `build_model()` in `model.py` adds the variables and CPTs and calls `model.check_model()`. In `decision.py`, `score_actions()` runs the query once for each action. `get_utility()` is separate so the performance and stress scores can be changed without changing the query.
