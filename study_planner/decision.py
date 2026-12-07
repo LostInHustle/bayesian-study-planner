@@ -22,11 +22,19 @@ def get_utility(performance, stress):
     return PERFORMANCE_REWARD[performance] - STRESS_COST[stress]
 
 
-def score_actions(inference: VariableElimination, mastery, difficulties, days_left):
+def score_actions(
+    inference: VariableElimination,
+    mastery,
+    difficulties,
+    days_left,
+    *,
+    current_stress="medium",
+):
     """Return the performance probabilities, stress probabilities and score for each action."""
     evidence = {
         "Mastery": mastery,
         "Days Until Exam": get_days_state(days_left),
+        "Current Stress": current_stress,
         **dict(zip(CONCEPTS, difficulties, strict=True)),
     }
     scores = []

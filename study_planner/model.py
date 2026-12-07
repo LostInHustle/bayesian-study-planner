@@ -14,6 +14,7 @@ STATES = {
     "Difficulty Load": (0, 1, 2, 3),
     "Mastery": LEVELS,
     "Days Until Exam": DAYS,
+    "Current Stress": LEVELS,
     "Action": tuple(ACTION_HOURS),
     "Exam Performance": LEVELS,
     "Student Stress": LEVELS,
@@ -23,7 +24,7 @@ MASTERY_BASE = {"low": 0.44, "medium": 0.65, "high": 0.87}
 TIME_MARGIN = {"far": 0.09, "near": 0.05, "urgent": 0.00}
 URGENT_GAIN_FRACTION = {"rest": 1.0, "light": 0.75, "focused": 0.45}
 
-# The probabilities are for low, medium and high stress, in that order.
+# Baseline for medium current stress, in low, medium and high outcome order.
 STRESS_PROBABILITIES = {
     "rest": {
         "far": (0.90, 0.09, 0.01),
@@ -41,6 +42,8 @@ STRESS_PROBABILITIES = {
         "urgent": (0.04, 0.26, 0.70),  # Cramming for 5 hours is likely to be stressful.
     },
 }
+LOW_STRESS_SHIFT_FRACTION = 0.20
+HIGH_STRESS_SHIFT_FRACTION = {"rest": 0.10, "light": 0.30, "focused": 0.50}
 
 
 def get_days_state(days_left):
@@ -75,6 +78,29 @@ def get_performance_probabilities(mastery, hard_concepts, days, action):
     return missed**2, 2 * readiness * missed, readiness**2
 
 
+def get_stress_probabilities(days, action, current_stress):
+    """Return probabilities for low, medium and high predicted stress."""
+    low, medium, high = STRESS_PROBABILITIES[action][days]
+    if current_stress == "low":
+        medium_to_low = medium * LOW_STRESS_SHIFT_FRACTION
+        high_to_medium = high * LOW_STRESS_SHIFT_FRACTION
+        return (
+            low + medium_to_low,
+            medium - medium_to_low + high_to_medium,
+            high - high_to_medium,
+        )
+    if current_stress == "high":
+        fraction = HIGH_STRESS_SHIFT_FRACTION[action]
+        low_to_medium = low * fraction
+        medium_to_high = medium * fraction
+        return (
+            low - low_to_medium,
+            medium - medium_to_high + low_to_medium,
+            high + medium_to_high,
+        )
+    return low, medium, high
+
+
 def make_cpt(variable, parents, get_column):
     """Build the CPT with one column for each combination of parent states."""
     names = {name: list(STATES[name]) for name in (variable, *parents)}
@@ -99,18 +125,24 @@ def get_load_probabilities(*difficulties):
 
 
 def build_model():
-    """Create the graph, add the nine CPTs and check the model."""
+    """Create the graph, add the ten CPTs and check the model."""
     model = DiscreteBayesianNetwork()
     for concept in CONCEPTS:
         model.add_edge(concept, "Difficulty Load")
 
     performance_parents = ("Mastery", "Difficulty Load", "Days Until Exam", "Action")
-    stress_parents = ("Days Until Exam", "Action")
+    stress_parents = ("Days Until Exam", "Action", "Current Stress")
     model.add_edges_from((parent, "Exam Performance") for parent in performance_parents)
     model.add_edges_from((parent, "Student Stress") for parent in stress_parents)
 
     # Use a uniform prior for the variables we give as evidence.
-    for variable in (*CONCEPTS, "Mastery", "Days Until Exam", "Action"):
+    for variable in (
+        *CONCEPTS,
+        "Mastery",
+        "Days Until Exam",
+        "Current Stress",
+        "Action",
+    ):
         count = len(STATES[variable])
         prior = (1 / count,) * count
         model.add_cpds(make_cpt(variable, (), lambda: prior))
@@ -120,11 +152,7 @@ def build_model():
         make_cpt(
             "Exam Performance", performance_parents, get_performance_probabilities
         ),
-        make_cpt(
-            "Student Stress",
-            stress_parents,
-            lambda days, action: STRESS_PROBABILITIES[action][days],
-        ),
+        make_cpt("Student Stress", stress_parents, get_stress_probabilities),
     )
     model.check_model()
     return model
