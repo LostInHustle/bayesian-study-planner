@@ -28,6 +28,24 @@ Use `--stress low`, `--stress medium` or `--stress high` to enter how stressed y
 
 The program uses 09:00 to 20:00 in `America/Vancouver` for the study hours. With `--window 10:00 17:00` it uses 10:00 to 17:00 instead. To change the time zone, use `--timezone`. The local run assumes these hours are free on each day through the day before the exam.
 
+## Test the effect of current stress
+
+Run the test from the project folder with the virtual environment active.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The test fixes the planning time at 08:00 on January 4, 2027 in `America/Vancouver`, seven days before the January 11 exam. The student has low mastery and concept difficulties of `hard easy easy`. The calendar is empty and the study window is 09:00 to 20:00. Current stress is the only input that varies. [Test source](tests/test_current_stress.py)
+
+| Current stress | Rest utility | Light utility | Focused utility | Chosen action           |
+| -------------- | -----------: | ------------: | --------------: | ----------------------- |
+| Low            |        41.12 |         45.20 |           46.40 | Focused study (5 hours) |
+| Medium         |        40.70 |         43.50 |           43.00 | Light review (1 hour)   |
+| High           |        38.63 |         36.75 |           32.25 | Rest (0 hours)          |
+
+The test passes when all three actions fit, every expected utility matches to two decimal places, and the planner selects the listed action for each stress level.
+
 ## Use Google Calendar
 
 First run `python -m pip install -e '.[google]'`. In Google Cloud, enable the Calendar API and set up the OAuth consent screen. Add `https://www.googleapis.com/auth/calendar.events` under Data Access. For a personal Google account, set the audience to External and add your account as a test user while the app is in testing.
