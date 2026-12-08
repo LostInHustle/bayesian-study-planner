@@ -3,7 +3,13 @@ from itertools import product
 
 from pgmpy.inference import VariableElimination
 
-from .model import ACTION_HOURS, CONCEPTS, LEVELS, get_days_state
+from .model import (
+    ACTION_HOURS,
+    CONCEPTS,
+    DEFAULT_CURRENT_STRESS,
+    LEVELS,
+    get_days_state,
+)
 
 PERFORMANCE_REWARD = {"low": 0, "medium": 50, "high": 100}
 # High stress costs as much as going up one level of exam performance.
@@ -28,7 +34,7 @@ def score_actions(
     difficulties,
     days_left,
     *,
-    current_stress="medium",
+    current_stress=DEFAULT_CURRENT_STRESS,
 ):
     """Return the performance probabilities, stress probabilities and score for each action."""
     evidence = {

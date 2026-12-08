@@ -6,6 +6,7 @@ from pgmpy.models import DiscreteBayesianNetwork
 CONCEPTS = ("Concept 1 Difficulty", "Concept 2 Difficulty", "Concept 3 Difficulty")
 DIFFICULTIES = ("easy", "hard")
 LEVELS = ("low", "medium", "high")
+DEFAULT_CURRENT_STRESS = "medium"
 DAYS = ("far", "near", "urgent")
 ACTION_HOURS = {"rest": 0, "light": 1, "focused": 5}
 

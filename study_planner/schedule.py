@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from pgmpy.inference import VariableElimination
 
 from .decision import ActionScore, score_actions
-from .model import ACTION_HOURS, build_model, get_days_state
+from .model import ACTION_HOURS, DEFAULT_CURRENT_STRESS, build_model, get_days_state
 
 
 @dataclass(frozen=True)
@@ -13,6 +13,7 @@ class Exam:
     date: date
     mastery: str
     difficulties: tuple[str, str, str]
+    current_stress: str = DEFAULT_CURRENT_STRESS
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,11 @@ def plan_study(exam: Exam, dates, window, now, busy=()):
         # For example, 5 and 6 days left are both near, so they use the same scores.
         if timing not in scores_by_timing:
             scores_by_timing[timing] = score_actions(
-                inference, exam.mastery, exam.difficulties, days_left
+                inference,
+                exam.mastery,
+                exam.difficulties,
+                days_left,
+                current_stress=exam.current_stress,
             )
         scores = scores_by_timing[timing]
 

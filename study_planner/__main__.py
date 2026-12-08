@@ -4,7 +4,14 @@ from importlib.metadata import version
 from itertools import product
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .model import ACTION_HOURS, DIFFICULTIES, LEVELS, build_model, get_days_state
+from .model import (
+    ACTION_HOURS,
+    DEFAULT_CURRENT_STRESS,
+    DIFFICULTIES,
+    LEVELS,
+    build_model,
+    get_days_state,
+)
 from .schedule import Exam, get_study_days, plan_study
 
 
@@ -12,6 +19,7 @@ def print_plan(exam, plan, show_probabilities=False):
     print(f"\n{exam.title}")
     print(f"Exam date = {exam.date}, Mastery = {exam.mastery}")
     print(f"Concept difficulties = {', '.join(exam.difficulties)}")
+    print(f"Current stress = {exam.current_stress}")
     print("Expected utility for each day")
     shown_timings = set()
 
@@ -125,7 +133,13 @@ def run_plan(args):
     now = datetime.now(zone)
     if exam_date <= now.date():
         raise ValueError("The exam date must be after today in the selected time zone.")
-    exam = Exam(exam_name or "Exam", exam_date, args.mastery, tuple(args.difficulty))
+    exam = Exam(
+        exam_name or "Exam",
+        exam_date,
+        args.mastery,
+        tuple(args.difficulty),
+        current_stress=args.stress,
+    )
     dates = get_study_days(now.date(), exam.date)
 
     if args.google:
@@ -187,6 +201,12 @@ def main():
     )
     plan.add_argument("--mastery", choices=LEVELS, required=True)
     plan.add_argument("--difficulty", choices=DIFFICULTIES, nargs=3, required=True)
+    plan.add_argument(
+        "--stress",
+        choices=LEVELS,
+        default=DEFAULT_CURRENT_STRESS,
+        help="Current stress level before studying (default: %(default)s).",
+    )
     plan.add_argument(
         "--timezone",
         default="America/Vancouver",

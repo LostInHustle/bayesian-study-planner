@@ -1,6 +1,6 @@
 # Bayesian Study Planner
 
-The program takes in an exam date, the student's mastery and the difficulty of 3 concepts. The Bayes net gives the probabilities of exam performance and stress. I use these to choose between 5 hours of study, 1 hour of study and rest for each day before the exam.
+The program takes an exam date, the student's mastery and current stress, and the difficulty of 3 concepts. The Bayes net gives the probabilities of exam performance and stress. I use these to choose between 5 hours of study, 1 hour of study and rest for each day before the exam.
 
 The program uses Python 3.11 or later and pgmpy. To run it, use the following commands from this folder.
 
@@ -19,10 +19,12 @@ I used the same exam date in all 3 cases. In cases 1 and 2, mastery is low and I
 
 ```sh
 study-planner plan --exam-name 'AI final' --exam-date 2027-01-11 \
-  --mastery low --difficulty hard hard easy --probabilities
+  --mastery low --difficulty hard hard easy --stress high --probabilities
 ```
 
 Change `--exam-date` to your exam date. Set `--mastery` to `low`, `medium` or `high`, then put one `easy` or `hard` after `--difficulty` for each of the 3 concepts. In the example, the first two concepts are hard and the third is easy.
+
+Use `--stress low`, `--stress medium` or `--stress high` to enter how stressed you feel before studying. The planner uses `medium` by default and applies the rating to each day in the run. Rerun with a new rating when your stress changes. This option also works with `--google`.
 
 The program uses 09:00 to 20:00 in `America/Vancouver` for the study hours. With `--window 10:00 17:00` it uses 10:00 to 17:00 instead. To change the time zone, use `--timezone`. The local run assumes these hours are free on each day through the day before the exam.
 
