@@ -1,6 +1,6 @@
 # Bayesian Network
 
-I used 9 variables. The student gives one mastery rating for the whole exam and one difficulty rating for each concept. The planner counts the days from each study date to the exam date.
+I used 10 variables. The model takes one mastery rating for the whole exam, one difficulty rating for each concept, and a current stress level. The planner counts the days from each study date to the exam date. Current Stress describes how the student feels before studying. Student Stress is the predicted outcome of each action.
 
 | Variable             | States                                               | Parents                                           |
 | -------------------- | ---------------------------------------------------- | ------------------------------------------------- |
@@ -10,9 +10,10 @@ I used 9 variables. The student gives one mastery rating for the whole exam and 
 | Difficulty Load      | 0, 1, 2, 3                                           | The three concept difficulties                    |
 | Mastery              | low, medium, high                                    | None                                              |
 | Days Until Exam      | far (7 days or more), near (3 to 6), urgent (1 or 2) | None                                              |
+| Current Stress       | low, medium, high                                    | None                                              |
 | Action               | rest (0 hours), light (1 hour), focused (5 hours)    | None                                              |
 | Exam Performance     | low, medium, high                                    | Mastery, Difficulty Load, Days Until Exam, Action |
-| Student Stress       | low, medium, high                                    | Days Until Exam, Action                           |
+| Student Stress       | low, medium, high                                    | Days Until Exam, Action, Current Stress           |
 
 ```mermaid
 graph LR
@@ -25,13 +26,14 @@ graph LR
     Action --> Performance
     Days --> Stress[Student Stress]
     Action --> Stress
+    Current[Current Stress] --> Stress
 ```
 
 ## CPTs
 
 I set the probabilities by hand based on how I expect a student to study. In each `TabularCPD`, the rows follow `state_names` and the columns follow the combinations of the parent states. Each column sums to 1. `study-planner cpts` prints one column per line.
 
-For each concept, easy and hard both have probability 0.5. For Mastery, Days Until Exam and Action, each of the 3 states has probability 1/3. These are uniform because I give all 6 states to the query each time. Action also has a CPT because it is a variable in the Bayes net. I set its value before each query, so the program does not use its prior to pick an action.
+For each concept, easy and hard both have probability 0.5. For Mastery, Days Until Exam, Current Stress and Action, each of the 3 states has probability 1/3. I use uniform priors for these variables because I supply them as evidence for each query. I set Action to the choice being evaluated before each query.
 
 Difficulty Load counts the hard concepts. For `hard, easy, hard` the count is 2, so the CPT column is `(0, 0, 1, 0)`. I gave each concept the same weight. This makes the performance CPT the same for any combination with 2 hard concepts.
 
@@ -67,6 +69,8 @@ I keep `p` between 0.05 and 0.98 so each outcome is still possible. The CPT has 
 
 ### Student Stress
 
+The CPT has 27 columns, one for each combination of days until the exam, action and current stress. The table gives the baseline probabilities for medium Current Stress.
+
 | Days Until Exam | Action  |  Low | Medium | High |
 | --------------- | ------- | ---: | -----: | ---: |
 | far             | rest    | 0.90 |   0.09 | 0.01 |
@@ -79,11 +83,15 @@ I keep `p` between 0.05 and 0.98 so each outcome is still possible. The CPT has 
 | urgent          | light   | 0.35 |   0.45 | 0.20 |
 | urgent          | focused | 0.04 |   0.26 | 0.70 |
 
-For rest, I set the chance of high stress to 1% with at least a week left and 10% with 1 or 2 days left. I expect the exam itself to cause some stress even if the student takes the day off. For a 5 hour session, the chance goes from 20% to 70%. A long session close to the exam gives the student less time to go back over anything they are still stuck on. I used the same table for each student.
+For rest, I set the chance of high stress to 1% with at least a week left and 10% with 1 or 2 days left. I expect the exam itself to cause some stress even if the student takes the day off. For a 5 hour session, the chance goes from 20% to 70%. A long session close to the exam gives the student less time to go back over anything they are still stuck on.
+
+For low current stress, I move 20% of the baseline medium probability to low and 20% of the baseline high probability to medium. For high current stress, I move a fraction of baseline low to medium and the same fraction of baseline medium to high. I use 10% for rest, 30% for light review and 50% for focused study because I expect a longer session to be harder to manage when the student is already stressed. These are hand-set assumptions. Each transfer uses the baseline values and keeps the column total at 1.
+
+For example, with at least a week left and focused study, the medium baseline is `(0.25, 0.55, 0.20)`. High current stress moves `0.125` from low to medium and `0.275` from medium to high. The resulting CPT column is `(0.125, 0.40, 0.475)`.
 
 ## Inference and utility
 
-The evidence is the 3 concept difficulties, mastery, days until the exam and the action. I queried Exam Performance and Student Stress together with pgmpy's `VariableElimination`, using `MinFill`. The query sums over Difficulty Load since I give the concept ratings as evidence. I ran the same query 3 times, changing Action from rest to light to focused.
+The evidence is the 3 concept difficulties, mastery, days until the exam, current stress and the action. `score_actions()` uses medium current stress by default. I queried Exam Performance and Student Stress together with pgmpy's `VariableElimination`, using `MinFill`. The query sums over Difficulty Load since I give the concept ratings as evidence. I ran the same query 3 times, changing Action from rest to light to focused.
 
 | Level  | Performance points | Stress points to subtract |
 | ------ | -----------------: | ------------------------: |
@@ -97,7 +105,7 @@ The program chooses the highest score out of the actions that fit. If two scores
 
 ## Demo results
 
-These are the scores seven days before the exam. Each case has the same exam date and the same available hours.
+These are the scores seven days before the exam. Each case has the same exam date, available hours and medium current stress.
 
 1. Low mastery, 3 hard concepts. The scores for rest, light and focused are 20.70, 27.50 and 45.00. Focused has the highest score, so the program schedules 5 hours. With 2 days left, the chance of high stress for focused goes up to 70% and its score falls to −6.85. Light has the highest score on that day at 5.50.
 2. Low mastery, 1 hard concept. The same 3 scores are 40.70, 43.50 and 43.00. Light is ahead of focused by 0.50, so the program schedules 1 hour. I kept mastery and the date the same as in case 1, so this change comes from the difficulty ratings.

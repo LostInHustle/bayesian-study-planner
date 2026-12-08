@@ -1,6 +1,6 @@
 # Bayesian Study Planner
 
-The program takes in an exam date, the student's mastery and the difficulty of 3 concepts. The Bayes net gives the probabilities of exam performance and stress. I use these to choose between 5 hours of study, 1 hour of study and rest for each day before the exam.
+The program takes an exam date, the student's mastery and current stress, and the difficulty of 3 concepts. The Bayes net gives the probabilities of exam performance and stress. I use these to choose between 5 hours of study, 1 hour of study and rest for each day before the exam.
 
 The program uses Python 3.11 or later and pgmpy. To run it, use the following commands from this folder.
 
@@ -19,12 +19,32 @@ I used the same exam date in all 3 cases. In cases 1 and 2, mastery is low and I
 
 ```sh
 study-planner plan --exam-name 'AI final' --exam-date 2027-01-11 \
-  --mastery low --difficulty hard hard easy --probabilities
+  --mastery low --difficulty hard hard easy --stress high --probabilities
 ```
 
 Change `--exam-date` to your exam date. Set `--mastery` to `low`, `medium` or `high`, then put one `easy` or `hard` after `--difficulty` for each of the 3 concepts. In the example, the first two concepts are hard and the third is easy.
 
+Use `--stress low`, `--stress medium` or `--stress high` to enter how stressed you feel before studying. The planner uses `medium` by default and applies the rating to each day in the run. Rerun with a new rating when your stress changes. This option also works with `--google`.
+
 The program uses 09:00 to 20:00 in `America/Vancouver` for the study hours. With `--window 10:00 17:00` it uses 10:00 to 17:00 instead. To change the time zone, use `--timezone`. The local run assumes these hours are free on each day through the day before the exam.
+
+## Test the effect of current stress
+
+Run the test from the project folder with the virtual environment active.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+The test fixes the planning time at 08:00 on January 4, 2027 in `America/Vancouver`, seven days before the January 11 exam. The student has low mastery and concept difficulties of `hard easy easy`. The calendar is empty and the study window is 09:00 to 20:00. Current stress is the only input that varies. [Test source](tests/test_current_stress.py)
+
+| Current stress | Rest utility | Light utility | Focused utility | Chosen action           |
+| -------------- | -----------: | ------------: | --------------: | ----------------------- |
+| Low            |        41.12 |         45.20 |           46.40 | Focused study (5 hours) |
+| Medium         |        40.70 |         43.50 |           43.00 | Light review (1 hour)   |
+| High           |        38.63 |         36.75 |           32.25 | Rest (0 hours)          |
+
+The test passes when all three actions fit, every expected utility matches to two decimal places, and the planner selects the listed action for each stress level.
 
 ## Use Google Calendar
 
@@ -40,6 +60,10 @@ study-planner plan --exam-name 'AI final' --exam-date 2027-01-11 \
 This reads the primary calendar and prints when the sessions would be. For example, if there is only 1 hour free on Tuesday, the 5 hour score is still printed and the choice is between light study and rest. Add `--apply` to save the sessions. A second run with the same exam name and date can move a session that has yet to start. If the program now chooses rest, it removes that session.
 
 Use `--calendar-id ID` if you want to use another calendar you can edit. If the exam is on that calendar, you can give `--exam-event EVENT_ID` in place of `--exam-date`. Use the event's `id` from the [Calendar Events List API](https://developers.google.com/workspace/calendar/api/v3/reference/events/list). The program uses the name from the event unless you give it one using `--exam-name`.
+
+### Live verification checkpoint
+
+On December 1, 2026, I verified OAuth sign-in and ran the planner against a dedicated Google Calendar with a sample exam on December 9. The preview read the calendar and printed the plan. Applying it created one session per day from December 1–8. Starting the study window an hour later moved all seven future sessions and kept the same eight event IDs. Changing to high mastery and three easy concepts made rest win and removed the seven future sessions. The December 1 session had already started, so the planner skipped it.
 
 ## Code organisation
 
