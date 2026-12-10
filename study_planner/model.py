@@ -47,6 +47,25 @@ LOW_STRESS_SHIFT_FRACTION = 0.20
 HIGH_STRESS_SHIFT_FRACTION = {"rest": 0.10, "light": 0.30, "focused": 0.50}
 
 
+def get_weighted_mastery(mastery_levels, difficulties):
+    """Combine three mastery ratings, giving hard concepts twice the weight.
+
+    Low, medium and high score 0, 1 and 2. Halfway averages round up.
+    """
+    difficulty_weights = {"easy": 1, "hard": 2}
+    weighted_total = 0
+    total_weight = 0
+    for _, mastery, difficulty in zip(
+        CONCEPTS, mastery_levels, difficulties, strict=True
+    ):
+        weight = difficulty_weights[difficulty]
+        weighted_total += LEVELS.index(mastery) * weight
+        total_weight += weight
+
+    average = weighted_total / total_weight
+    return LEVELS[int(average + 0.5)]
+
+
 def get_days_state(days_left):
     """Return far, near or urgent for the number of days left."""
     if days_left <= 0:
