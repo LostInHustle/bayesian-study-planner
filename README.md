@@ -2,6 +2,18 @@
 
 The program takes an exam date, the student's mastery and current stress, and the difficulty of 3 concepts. The Bayes net gives the probabilities of exam performance and stress. I use these to choose between 5 hours of study, 1 hour of study and rest for each day before the exam.
 
+## Project and bug status
+
+The planner uses 10 Bayesian network variables with handcrafted conditional probability tables. It accepts either an overall mastery rating or three concept ratings, then uses pgmpy's Variable Elimination to score the three actions. The demo shows different concept difficulties producing different actions. The automated tests check stress and mastery, and a live Google Calendar test verified previewing, creating, moving and removing study sessions. [Model and demo results](MODEL.md) · [Live Calendar test](#live-verification-checkpoint)
+
+### Known issues and limits
+
+The documented checks found no functional bugs. The pinned pgmpy version can emit a `FutureWarning` about `StructureScore` at startup. Planning, the demo and the automated tests complete successfully.
+
+Each run covers one exam and three concepts. It scores each day independently using the mastery and current stress supplied for that run. Google Calendar identifies a plan by exam name and date. Changing either starts a separate plan, so the earlier sessions remain on the calendar.
+
+## Getting started
+
 The program uses Python 3.11 or later and pgmpy. To run it, use the following commands from this folder.
 
 ```sh
@@ -30,13 +42,15 @@ Use `--stress low`, `--stress medium` or `--stress high` to enter how stressed y
 
 The program uses 09:00 to 20:00 in `America/Vancouver` for the study hours. With `--window 10:00 17:00` it uses 10:00 to 17:00 instead. To change the time zone, use `--timezone`. The local run assumes these hours are free on each day through the day before the exam.
 
-## Test the effect of current stress
+## Run the automated tests
 
-Run the test from the project folder with the virtual environment active.
+Run the suite from the project folder with the virtual environment active. A passing run ends with `OK`.
 
 ```sh
 python -m unittest discover -s tests -v
 ```
+
+### Test the effect of current stress
 
 The test fixes the planning time at 08:00 on January 4, 2027 in `America/Vancouver`, seven days before the January 11 exam. The student has low mastery and concept difficulties of `hard easy easy`. The calendar is empty and the study window is 09:00 to 20:00. Current stress is the only input that varies. [Test source](tests/test_current_stress.py)
 
@@ -47,6 +61,33 @@ The test fixes the planning time at 08:00 on January 4, 2027 in `America/Vancouv
 | High           |        38.63 |         36.75 |           32.25 | Rest (0 hours)          |
 
 The test passes when all three actions fit, every expected utility matches to two decimal places, and the planner selects the listed action for each stress level.
+
+### Reproduce the mastery profiles
+
+The mastery test uses the same fixed planning time, exam date and open study window. It holds current stress at medium and difficulties at `hard hard easy`. It checks the overall mastery, the three utility scores to two decimal places, and the selected action. Each profile must produce the same plan as its equivalent `--mastery` command. The suite also checks that mastery averages of 0.5 and 1.5 round to medium and high respectively. [Test source](tests/test_concept_mastery.py)
+
+To see both profiles in Terminal, run these commands from the project folder with the virtual environment active. They set the exam eight days ahead, so the `(7 days left)` row uses tomorrow's full study window in `America/Vancouver`.
+
+```sh
+exam_date=$(python - <<'PY'
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+today = datetime.now(ZoneInfo("America/Vancouver")).date()
+print(today + timedelta(days=8))
+PY
+)
+
+study-planner plan --exam-date "$exam_date" \
+  --difficulty hard hard easy --stress medium --concept-mastery low high high
+study-planner plan --exam-date "$exam_date" \
+  --difficulty hard hard easy --stress medium --concept-mastery high high low
+```
+
+| Concept mastery | Weighted average | Overall mastery | Rest utility | Light utility | Focused utility | Chosen action           |
+| --------------- | ---------------: | --------------- | -----------: | ------------: | --------------: | ----------------------- |
+| `low high high` |             1.20 | Medium          |        51.70 |         56.50 |           65.00 | Focused study (5 hours) |
+| `high high low` |             1.60 | High            |        73.70 |         78.50 |           77.00 | Light review (1 hour)   |
 
 ## Use Google Calendar
 
@@ -69,6 +110,14 @@ On December 1, 2026, I verified OAuth sign-in and ran the planner against a dedi
 
 ## Code organisation
 
-The files in `study_planner` follow the order of the program. `build_model()` in `model.py` adds the variables and CPTs and calls `model.check_model()`. In `decision.py`, `score_actions()` runs the query once for each action. `get_utility()` is separate so the performance and stress scores can be changed without changing the query.
-
-`find_study_block()` in `schedule.py` returns the first free block of the right length. `plan_study()` uses those blocks and the 3 scores to choose the action for each day. The Calendar calls are in `google_calendar.py`, so `plan_study()` can use either the busy times from Calendar or the empty schedule from the demo. `__main__.py` reads the inputs and prints the results.
+| File                                                                 | Feature or evidence                                                                                                                          |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| [study_planner/**main**.py](study_planner/__main__.py)               | Handles exam date or Calendar event, concept difficulty, mastery and stress inputs. Runs `plan`, `demo` and `cpts` and displays the results. |
+| [study_planner/model.py](study_planner/model.py)                     | Combines concept mastery ratings, defines the 10 variables and their CPTs, and validates the Bayesian network.                               |
+| [study_planner/decision.py](study_planner/decision.py)               | Queries exam performance and predicted stress for each action and computes its expected utility.                                             |
+| [study_planner/schedule.py](study_planner/schedule.py)               | Finds open study blocks and chooses the highest-utility action that fits each day.                                                           |
+| [study_planner/google_calendar.py](study_planner/google_calendar.py) | Signs in with OAuth, reads exam events and availability, and creates, updates or removes study sessions.                                     |
+| [tests/test_current_stress.py](tests/test_current_stress.py)         | Holds difficulty and mastery fixed to check how stress changes the scores and winning action.                                                |
+| [tests/test_concept_mastery.py](tests/test_concept_mastery.py)       | Verifies the two seven-day profiles through the CLI, checks equivalence to overall mastery, and tests midpoint rounding.                     |
+| [MODEL.md](MODEL.md)                                                 | Contains the Bayes net diagram, variable definitions, CPT assumptions, inference query, utility calculation and original demo results.       |
+| [pyproject.toml](pyproject.toml)                                     | Defines the Python requirements, dependencies, optional Calendar support and `study-planner` command.                                        |
