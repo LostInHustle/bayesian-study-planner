@@ -22,7 +22,9 @@ study-planner plan --exam-name 'AI final' --exam-date 2027-01-11 \
   --mastery low --difficulty hard hard easy --stress high --probabilities
 ```
 
-Change `--exam-date` to your exam date. Set `--mastery` to `low`, `medium` or `high`, then put one `easy` or `hard` after `--difficulty` for each of the 3 concepts. In the example, the first two concepts are hard and the third is easy.
+Change `--exam-date` to your exam date and put one `easy` or `hard` after `--difficulty` for each of the 3 concepts. In the example, the first two concepts are hard and the third is easy.
+
+Use `--mastery low`, `--mastery medium` or `--mastery high` for a single rating across the exam. For separate ratings, use `--concept-mastery` followed by three levels in the same order as `--difficulty`. For example, `--concept-mastery low high high` with `--difficulty hard hard easy` gives an overall mastery of medium. The planner shows both the concept ratings and the overall level. [Mastery calculation](MODEL.md#mastery-input)
 
 Use `--stress low`, `--stress medium` or `--stress high` to enter how stressed you feel before studying. The planner uses `medium` by default and applies the rating to each day in the run. Rerun with a new rating when your stress changes. This option also works with `--google`.
 

@@ -11,14 +11,17 @@ from .model import (
     LEVELS,
     build_model,
     get_days_state,
+    get_weighted_mastery,
 )
 from .schedule import Exam, get_study_days, plan_study
 
 
-def print_plan(exam, plan, show_probabilities=False):
+def print_plan(exam, plan, show_probabilities=False, *, concept_mastery=None):
     print(f"\n{exam.title}")
     print(f"Exam date = {exam.date}, Mastery = {exam.mastery}")
     print(f"Concept difficulties = {', '.join(exam.difficulties)}")
+    if concept_mastery is not None:
+        print(f"Concept mastery = {', '.join(concept_mastery)}")
     print(f"Current stress = {exam.current_stress}")
     print("Expected utility for each day")
     shown_timings = set()
@@ -133,11 +136,13 @@ def run_plan(args):
     now = datetime.now(zone)
     if exam_date <= now.date():
         raise ValueError("The exam date must be after today in the selected time zone.")
+    difficulties = tuple(args.difficulty)
+    mastery = args.mastery or get_weighted_mastery(args.concept_mastery, difficulties)
     exam = Exam(
         exam_name or "Exam",
         exam_date,
-        args.mastery,
-        tuple(args.difficulty),
+        mastery,
+        difficulties,
         current_stress=args.stress,
     )
     dates = get_study_days(now.date(), exam.date)
@@ -151,7 +156,7 @@ def run_plan(args):
 
     dates = [day for day in dates if day not in started_days]
     plan = plan_study(exam, dates, window, now, busy)
-    print_plan(exam, plan, args.probabilities)
+    print_plan(exam, plan, args.probabilities, concept_mastery=args.concept_mastery)
     for day in sorted(started_days):
         print(f"{day}: The study session has already started.")
 
@@ -199,7 +204,17 @@ def main():
     plan.add_argument(
         "--exam-name", help="Title to use for the exam and study sessions."
     )
-    plan.add_argument("--mastery", choices=LEVELS, required=True)
+    mastery = plan.add_mutually_exclusive_group(required=True)
+    mastery.add_argument(
+        "--mastery", choices=LEVELS, help="One mastery rating for the whole exam."
+    )
+    mastery.add_argument(
+        "--concept-mastery",
+        choices=LEVELS,
+        nargs=3,
+        metavar=("FIRST", "SECOND", "THIRD"),
+        help="Three mastery ratings (low, medium or high) in --difficulty order.",
+    )
     plan.add_argument("--difficulty", choices=DIFFICULTIES, nargs=3, required=True)
     plan.add_argument(
         "--stress",

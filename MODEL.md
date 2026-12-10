@@ -29,6 +29,10 @@ graph LR
     Current[Current Stress] --> Stress
 ```
 
+## Mastery input
+
+The planner can use a single overall mastery rating or calculate it from the three concept ratings. The calculation maps low, medium and high to 0, 1 and 2. I give hard concepts weight 2 and easy concepts weight 1 so mastery of harder material has more influence. The planner divides the weighted sum by the total weight and rounds to the nearest level, rounding up at a midpoint. It supplies the resulting level to the Mastery node as evidence.
+
 ## CPTs
 
 I set the probabilities by hand based on how I expect a student to study. In each `TabularCPD`, the rows follow `state_names` and the columns follow the combinations of the parent states. Each column sums to 1. `study-planner cpts` prints one column per line.
